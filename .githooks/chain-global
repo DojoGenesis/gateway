@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Hands a hook on to its machine-wide namesake in the global core.hooksPath.
+# A repo-local core.hooksPath (.githooks) replaces ~/.config/git/hooks
+# entirely, so without this hand-off the global post-commit, and with it
+# auto-push, would never run in this repo. Usage: chain-global <hook> [args]
+name="$1"; shift
+global="$(git config --global --get core.hooksPath 2>/dev/null)"
+global="${global/#\~/$HOME}"
+here="$(cd "$(dirname "$0")" && pwd -P)"
+if [ -n "$global" ] && [ "$(cd "$global" 2>/dev/null && pwd -P)" != "$here" ] && [ -x "$global/$name" ]; then
+  exec "$global/$name" ${1+"$@"}
+fi
+exit 0

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Hands off to the machine-wide post-merge. See chain-global.
+exec bash "$(dirname "$0")/chain-global" post-merge ${1+"$@"}

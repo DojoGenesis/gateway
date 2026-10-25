@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
-# Pre-commit secret scan via gitleaks. Part of the cross-repo coverage:
-# handoff 2026-06-28_secret-scanning-coverage. Scan-only; no runtime impact.
-#
-# Activate once per clone:   git config core.hooksPath .githooks
-# Bypass (discouraged):      git commit --no-verify
+# Pre-commit secret scan via gitleaks (skill: secret-scan-onboard). Scan-only, no runtime impact.
+# Activate once per clone:  git config core.hooksPath .githooks
+# Bypass (discouraged):     git commit --no-verify
+# After a clean scan it hands on to the machine-wide pre-commit (see chain-global).
 set -uo pipefail
+chain() { exec bash "$(dirname "$0")/chain-global" pre-commit ${1+"$@"}; }
 
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "[pre-commit] gitleaks not installed - skipping secret scan."
   echo "             install: brew install gitleaks  (https://github.com/gitleaks/gitleaks)"
-  exit 0
+  chain ${1+"$@"}
 fi
 
-# Scan ONLY what is staged for this commit.
 if gitleaks git --staged --no-banner --redact --config .gitleaks.toml; then
-  exit 0
+  chain ${1+"$@"}
 fi
 
 cat >&2 <<'MSG'
