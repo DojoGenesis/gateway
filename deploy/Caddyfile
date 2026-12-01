@@ -17,6 +17,25 @@
     email cruz@trespiesdesign.com
 }
 
+# Only Cloudflare may reach the PDI sites. The three policydatainfrastructure.com
+# blocks below import this; gateway.trespies.dev and pdi.trespies.dev do not.
+#
+# Without it the origin answers anyone who connects to it directly, skipping
+# Cloudflare and anything configured there. The PDI app also reads the visitor
+# address from CF-Connecting-IP only when the connecting address is inside
+# these ranges (pkg/gateway/clientip.go in the PDI repository), so the two
+# lists must stay the same.
+#
+# Ranges: https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6,
+# 22 entries, fetched 2026-11-30. Re-check them every quarter. A range that
+# Cloudflare adds and this list lacks means real visitors get 403.
+(cloudflare_only) {
+    @not_cloudflare not remote_ip 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+    handle @not_cloudflare {
+        respond "Forbidden" 403
+    }
+}
+
 # Dojo Gateway — primary access via gateway.trespies.dev
 gateway.trespies.dev {
     # The DGS-108 SEV-1 edge mitigation lived here from 2026-08-04 to
@@ -63,6 +82,7 @@ pdi.trespies.dev {
 # via DNS challenge or set Cloudflare to DNS-only for api subdomain.
 api.policydatainfrastructure.com {
     tls internal
+    import cloudflare_only
 
     header /static/* Cache-Control "no-cache, must-revalidate"
 
@@ -92,6 +112,7 @@ api.policydatainfrastructure.com {
 # PDI root domain
 policydatainfrastructure.com {
     tls internal
+    import cloudflare_only
 
     header /static/* Cache-Control "no-cache, must-revalidate"
 
@@ -120,5 +141,11 @@ policydatainfrastructure.com {
 
 www.policydatainfrastructure.com {
     tls internal
-    redir https://policydatainfrastructure.com{uri} permanent
+    import cloudflare_only
+
+    # Inside a handle so the Cloudflare-only rule above is checked first: a bare
+    # redir sorts ahead of handle and would answer every caller.
+    handle {
+        redir https://policydatainfrastructure.com{uri} permanent
+    }
 }
